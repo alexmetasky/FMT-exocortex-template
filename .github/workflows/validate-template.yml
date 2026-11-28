@@ -387,6 +387,12 @@ jobs:
           /bin/bash scripts/tests/test_changelog_append_blank_lines.sh
           /bin/bash scripts/tests/test_template_hygiene_checks.sh
 
+      # WP-72: sync-files.sh used to report a failed fetch as one stderr line and
+      # nothing else, so a frozen inbox had no signal. The test checks the status
+      # file, the one-per-streak alert and the recovery path.
+      - name: Run sync-files status tests (WP-72)
+        run: bash scripts/tests/test_sync_files_status.sh
+
       # WP-529 Ф270: regressions for the red-team findings on the 0.42 candidates (rollback
       # on every channel, Step 0 keeps the newer updater, +x for delivered programs). They
       # drive functions extracted from update.sh, so run them under the system bash 3.2 that

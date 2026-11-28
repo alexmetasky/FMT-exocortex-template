@@ -977,7 +977,7 @@
     },
     {
       "path": ".github/workflows/validate-template.yml",
-      "sha256": "077b2642d5479cf608cceffcd04c90c8c4cfdc1ddd3284fb9e9640a56753b36f"
+      "sha256": "51db8a54981b7dc1bbdd4ab2004b5bd0f0ec65c6be1b0443fcebc1d9e093567d"
     },
     {
       "path": ".gitignore",
@@ -1005,7 +1005,7 @@
     },
     {
       "path": "CHANGELOG.md",
-      "sha256": "bcbc783e46e3720117f4fe9c3a134b978e8e67100ade6e16f00bf71125798634"
+      "sha256": "85b85b751d191a44ed79da46b9ca6a5da85b78fcb3a691253f9c1625b82da4b1"
     },
     {
       "path": "CLAUDE.md",
@@ -2209,7 +2209,7 @@
     },
     {
       "path": "roles/synchronizer/scripts/sync-files.sh",
-      "sha256": "b332db098bb089df6461591c97397ac682798b443333102ad159f1cc4f517921"
+      "sha256": "e1bc61130ea4323c285d79d9259ac7ea4efb93c351a727a5dcafd404893178df"
     },
     {
       "path": "roles/synchronizer/scripts/systemd/iwe-exocortex-scheduler.service",
@@ -3278,6 +3278,10 @@
     {
       "path": "scripts/tests/test_session_guard_hypothesis_gate.sh",
       "sha256": "7a010fc1111c99ff6556a9d72f54aed9a3cf49b3ee3c6d81c7efa1a29d4fc48a"
+    },
+    {
+      "path": "scripts/tests/test_sync_files_status.sh",
+      "sha256": "0166aaa3ff572dcb327cac8270851d73f5a49d5b894d3abebf1b80e92c3fe953"
     },
     {
       "path": "scripts/tests/test_update_build_runtime_fail_closed.sh",
