@@ -565,7 +565,7 @@
     },
     {
       "path": ".claude/skills/day-close/SKILL.md",
-      "sha256": "4306bd2ab14ddc16291f7c4dc099aa459e3ea198cf1e11cd6bc3fbfb54a95253"
+      "sha256": "68c851e80499ec0a8029d59521e69013e2f1c9ec7722227f31d4d814d7bf1596"
     },
     {
       "path": ".claude/skills/day-close/day-close-details.md",
@@ -2776,6 +2776,10 @@
       "sha256": "d1c71ddb34b12c8c71131dfc525fb48555dc5be6bd557fcb9b405e9c0f538d0c"
     },
     {
+      "path": "scripts/ledger-close-digest.sh",
+      "sha256": "6c564cf49e1c2c90c571e6dc3ac8109024aec143f5766bdc228fd93d5d3f0455"
+    },
+    {
       "path": "scripts/lib/common.sh",
       "sha256": "db7edc4b804bd9ca0520bcadad68d5d2486db8795f282f82c53e5025ee20aabf"
     },
@@ -2981,7 +2985,7 @@
     },
     {
       "path": "scripts/session-guard.sh",
-      "sha256": "7323c8bfd2e8810e02a310d445d4f476001bb674628870064bdc7e009bf23e50"
+      "sha256": "7dc560f64215803560f87edfd5244eef71c48b3cae113e6b850fe77a825fa8cc"
     },
     {
       "path": "scripts/session-manifest-write.sh",
@@ -3272,8 +3276,16 @@
       "sha256": "f7f081d28c0cd2fe0d1a8af7d7b77737c05c58ea4909a211d660426c431e5b82"
     },
     {
+      "path": "scripts/tests/test_ledger_close_digest.sh",
+      "sha256": "74ce4c54a1f0379c62da5e030a336af8a7099eb2df430ced1accbc1ac274ae9d"
+    },
+    {
       "path": "scripts/tests/test_role_runner_update_marker_guard.sh",
       "sha256": "6cc2682f2894ec2659c79e24a0f6bd16fd8efcf83d304d5236c0fde9e9241281"
+    },
+    {
+      "path": "scripts/tests/test_session_guard_harness_id.sh",
+      "sha256": "4eb433be052549fdea942ecc7eb0071c50cebed43eefd2b0054ca18d1b0319d1"
     },
     {
       "path": "scripts/tests/test_session_guard_hypothesis_gate.sh",

@@ -16,7 +16,9 @@
 #                                                      # confirmed (all_pushed: true)
 #   close --housekeeping <reason> [--agent ...]       # close a housekeeping session
 #   close --housekeeping <reason> --only-own-harness  # close it only if this conversation
-#                                                      # (CLAUDE_CODE_SESSION_ID) opened it; else exit 3
+#                                                      # opened it (harness id: Claude Code
+#                                                      # CLAUDE_CODE_SESSION_ID | DeepSeek
+#                                                      # DSH_SESSION_ID | IWE_HARNESS_SESSION_ID); else exit 3
 #   audit [--since YYYY-MM-DD] [--cleanup-orphans]
 #   renew [--wp WP-N] [--slug "..."] [--agent ...]    # extend the right to commit
 #   heartbeat --agent <agent> --session-id <id> --owner-pid <pid>
@@ -61,6 +63,24 @@ _SG_PROCESS_IDENTITY_LIB="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/lib/proc
 _owner_pid_start_id() {  # <pid>
   [ -r "$_SG_PROCESS_IDENTITY_LIB" ] || return 0
   ( . "$_SG_PROCESS_IDENTITY_LIB" && process_identity "$1" ) 2>/dev/null || true
+}
+
+# Harness session id of THIS conversation, whatever runtime launched the agent.
+# Claude Code exports CLAUDE_CODE_SESSION_ID; DeepSeek Harness exports
+# DSH_SESSION_ID. The value is copied verbatim into the semaphore as
+# `harness_session_id:` so `close --only-own-harness` can tell which conversation
+# opened the mark. Before this helper only Claude Code was recognised, so a
+# DeepSeek harness never wrote the line and its own close was then refused with
+# exit 3 ("открыл другой разговор"). IWE_HARNESS_SESSION_ID wins explicitly for
+# runtimes that export neither variable. CR/LF are stripped so the value cannot
+# break the one-line-per-field semaphore format.
+_harness_session_id() {
+  local raw=""
+  if [ -n "${IWE_HARNESS_SESSION_ID:-}" ]; then raw="$IWE_HARNESS_SESSION_ID"
+  elif [ -n "${CLAUDE_CODE_SESSION_ID:-}" ]; then raw="$CLAUDE_CODE_SESSION_ID"
+  elif [ -n "${DSH_SESSION_ID:-}" ]; then raw="$DSH_SESSION_ID"
+  fi
+  printf '%s' "${raw//$'\r'/}" | tr -d '\n'
 }
 
 # The transition lock below uses Unix fcntl, directory fsync through Python and
@@ -202,7 +222,8 @@ _gb_main() {
         echo "slug: $reason"
         echo "session_id: $session_id"
         echo "created_at: $now"
-        [ -n "${CLAUDE_CODE_SESSION_ID:-}" ] && echo "harness_session_id: $CLAUDE_CODE_SESSION_ID"
+        _hk_harness_id="$(_harness_session_id)"
+        [ -n "$_hk_harness_id" ] && echo "harness_session_id: $_hk_harness_id"
         _hk_open_pid="${owner_pid:-${CLAUDE_PID:-$$}}"
         echo "pid: $_hk_open_pid"
         _hk_open_pid_start_id=$(_owner_pid_start_id "$_hk_open_pid")
@@ -223,7 +244,7 @@ _gb_main() {
       [ -f "$file" ] || { echo "session-guard: close --housekeeping: нет активной housekeeping-сессии '$reason' для $agent" >&2; exit 3; }
       _gb_semaphore_trusted "$file" "$agent" "$session_id" || { echo "session-guard: close --housekeeping: семафор не прошёл проверку подлинности" >&2; exit 1; }
       # issue #1506: checked under the lock, so a marker swapped in after the caller's check is not closed.
-      if [ "$only_own_harness" = 1 ] && ! { [ -n "${CLAUDE_CODE_SESSION_ID:-}" ] && grep -qxF "harness_session_id: $CLAUDE_CODE_SESSION_ID" "$file"; }; then
+      if [ "$only_own_harness" = 1 ] && ! { _hk_harness_id="$(_harness_session_id)"; [ -n "$_hk_harness_id" ] && grep -qxF "harness_session_id: $_hk_harness_id" "$file"; }; then
         echo "session-guard: close --housekeeping: отметку '$reason' открыл другой разговор; не трогаю" >&2; exit 3
       fi
       _gb_archive_previous "${file}.closed" "$file" || exit 1
@@ -1465,13 +1486,14 @@ _wp_key() { # <wp> — comparable form: WP-44, 044 and 44 name one card
 
 warn_sibling_semaphores() { # <agent> <wp> <slug> <own .open path>
   local agent="$1" wp_key slug="$3" own="$4" file other_wp other_slug
-  [ -n "${CLAUDE_CODE_SESSION_ID:-}" ] || return 0
+  local harness_id; harness_id="$(_harness_session_id)"
+  [ -n "$harness_id" ] || return 0
   wp_key=$(_wp_key "$2")
   # Same agent only: `close --slug` selects among this agent's semaphores, so the
   # printed exit must address one of them.
   for file in "$SESSION_DIR/$agent"-*.open; do
     [ -f "$file" ] && [ "$file" != "$own" ] || continue
-    grep -qxF "harness_session_id: $CLAUDE_CODE_SESSION_ID" "$file" || continue
+    grep -qxF "harness_session_id: $harness_id" "$file" || continue
     # Housekeeping semaphores carry no wp: line; a file may vanish between reads.
     # Under `set -euo pipefail` a failed read must skip the file, not abort open.
     other_wp=$(grep -m1 '^wp: ' "$file" | cut -d' ' -f2-) || continue
@@ -1784,7 +1806,8 @@ if [ "$CMD" = "open" ]; then
       # day-close, week-close, month-close, update-delivery) are invisible to
       # that gate's whitelist check, same gap as the plain open path already
       # closes below (this fix mirrors that, scoped to housekeeping).
-      [ -n "${CLAUDE_CODE_SESSION_ID:-}" ] && echo "harness_session_id: $CLAUDE_CODE_SESSION_ID"
+      _hk2_harness_id="$(_harness_session_id)"
+      [ -n "$_hk2_harness_id" ] && echo "harness_session_id: $_hk2_harness_id"
       # $$ here is session-guard.sh's own transient process — already dead by
       # the time anyone checks it (verified live 08.08: recorded pid was dead
       # within the same second). $CLAUDE_PID is the actual long-lived Claude
@@ -2161,7 +2184,8 @@ if [ "$CMD" = "open" ]; then
     echo "opened_at: $(now_iso)"
     echo "created_at: $(now_iso)"
     echo "session_id: $SESSION_ID"
-    [ -n "${CLAUDE_CODE_SESSION_ID:-}" ] && echo "harness_session_id: $CLAUDE_CODE_SESSION_ID"
+    _open_harness_id="$(_harness_session_id)"
+    [ -n "$_open_harness_id" ] && echo "harness_session_id: $_open_harness_id"
     echo "close_path: ${CLOSE_PATH:-unknown}"
     # WP-484 point-patch + WP-485 Phase 14: without isolate, governance_worktree is
     # the canonical $IWE_ROOT/$GOV_REPO (helps root readers on close). With
@@ -2491,8 +2515,9 @@ if [ "$CMD" = "close" ]; then
       || fail "close --housekeeping: exact identity/terminal state не прошли проверку" 1
     # issue #1506: checked under the transition lock, so a marker swapped in
     # after the caller's own check is not closed.
-    if [ "$ONLY_OWN_HARNESS" = 1 ] && ! { [ -n "${CLAUDE_CODE_SESSION_ID:-}" ] \
-        && grep -qxF "harness_session_id: $CLAUDE_CODE_SESSION_ID" "$HK_FILE"; }; then
+    if [ "$ONLY_OWN_HARNESS" = 1 ] && ! { _hk_close_harness_id="$(_harness_session_id)" \
+        && [ -n "$_hk_close_harness_id" ] \
+        && grep -qxF "harness_session_id: $_hk_close_harness_id" "$HK_FILE"; }; then
       fail "close --housekeeping: отметку '${HOUSEKEEPING}' открыл другой разговор; не трогаю" 3
     fi
     _archive_previous_terminal "${HK_FILE}.closed" "$HK_FILE" \

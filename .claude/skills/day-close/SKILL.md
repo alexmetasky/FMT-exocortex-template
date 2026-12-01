@@ -125,6 +125,12 @@ TODAY_DAYPLAN="${IWE_GOVERNANCE_REPO:-DS-strategy}/archive/day-plans/DayPlan $(d
 `*a/*b FAIL` → НЕ помечать completed, вернуться к записи.
 <!-- Детали postconditions: day-close-details.md § Шаг 9 -->
 
+### 9в. Машинный журнал — запись закрытия дня
+
+`bash "${IWE_TEMPLATE:-$HOME/IWE/FMT-exocortex-template}/scripts/ledger-close-digest.sh" YYYY-MM-DD --commits N --participation-min N --flow X --opened N --closed N --note "…"` — один вызов пишет событие `facts_digest` в `machine/ledger/day/YYYY/MM/`. Это тот самый признак «Day Close сделан», который `day-open-pipeline.sh` читает на следующее утро: без записи автоматический Day Open откладывается кодом 7 (так было 30.11 и 01.12.2026 — оба раза запись восстанавливали вручную).
+
+Числа берутся из своих шагов: коммиты — шаг 1, участие и поток — шаг 6, открытые и закрытые РП — регистр. Если `--commits` и `--participation-min` не переданы, скрипт считает их сам (git по всем репо и WakaTime), поэтому минимум обязательного — `--flow`. Повторный вызов на ту же дату — no-op: дедупликация по `for_date`, дубля не будет. Отсутствие записи ловит `day-close-verify.sh` на шаге 11 (FAIL «машинный журнал»).
+
 ### 10. Rule Classifier
 `SCRIPT="${IWE_WORKSPACE:-$HOME/IWE}/.claude/scripts/rule-classifier.py"; [ -f "$SCRIPT" ] && python3 "$SCRIPT" || echo "skip: rule-classifier.py требует ручной установки (claude CLI + PACK-agent-rules)"` (идемпотентно, kill если >60 сек). **ДО коммита** — иначе его правки уходят в незакоммиченный хвост (issue #249).
 
@@ -206,6 +212,7 @@ Sub-agent Haiku R23 (context isolation): передать чеклист + че�
 - [ ] Итоги дня записаны в DayPlan **(postcondition 9a: grep подтверждён)** — **N/A на strategy_day** (шаг 0в)
 - [ ] Handoff-валидация: «Завтра начать с» содержит ВСЕ pending РП с конкретным next action — на strategy_day проверять в WeekReport (шаг 9b), в остальные дни в DayPlan (шаг 9a)
 - [ ] Сводка итогов записана в WeekReport (`<details>`, обратная хронология) **(postcondition 9b: grep подтверждён)**
+- [ ] Машинный журнал: `facts_digest` за день записан (шаг 9в), `day-close-verify.sh` не ругается
 - [ ] Новое репо → MAPSTRATEGIC.md + Strategy.md
 
 Все ✅ → «День закрыт.» Иначе — указать что осталось.
