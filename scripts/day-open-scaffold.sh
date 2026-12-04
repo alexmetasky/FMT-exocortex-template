@@ -626,18 +626,47 @@ render_video() {
     echo "> \`video.enabled: false\` в \`day-rhythm-config.yaml\` — секция выключена. Нет данных."
     return
   fi
-  local dirs=("$HOME/Documents/Zoom" "$HOME/Documents/Телемост" "$HOME/Видеозаписи Телемост")
-  local count=0
+  # The default list below is the macOS-era one (Zoom / Телемост recordings). An
+  # installation that keeps recordings elsewhere (an rclone Google Drive mount, an
+  # external disk) declares them in `video.directories`, and that key was never
+  # read here — the hardcoded list silently won, and the section reported "0 новых"
+  # for a directory it had not looked at. Read the config first, keep the old list
+  # only as a fallback, and say "не проверено" when no declared directory exists.
+  local dirs=()
+  local configured item
+  configured=$(read_yaml "video.directories")
+  if [ -n "$configured" ]; then
+    configured="${configured#[}"
+    configured="${configured%]}"
+    local _items=()
+    IFS=',' read -r -a _items <<< "$configured"
+    for item in "${_items[@]}"; do
+      item="$(printf '%s' "$item" | sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//' -e "s/^['\"]//" -e "s/['\"]$//")"
+      [ -n "$item" ] || continue
+      case "$item" in
+        "~/"*) item="$HOME/${item#\~/}" ;;
+      esac
+      dirs+=("$item")
+    done
+  fi
+  if [ "${#dirs[@]}" -eq 0 ]; then
+    dirs=("$HOME/Documents/Zoom" "$HOME/Documents/Телемост" "$HOME/Видеозаписи Телемост")
+  fi
+  local count=0 found=0 d n
   for d in "${dirs[@]}"; do
     [ -d "$d" ] || continue
-    local n
+    found=$((found + 1))
     n=$(find "$d" -mtime 0 \( -name "*.mp4" -o -name "*.mov" -o -name "*.webm" -o -name "*.m4a" -o -name "*.mp3" \) 2>/dev/null | wc -l | tr -d ' ')
     count=$((count + n))
   done
+  if [ "$found" -eq 0 ]; then
+    echo "**Видео:** каталоги записей недоступны (${dirs[*]}) — «не проверено», а не «нет записей»"
+    return
+  fi
   if [ "$count" -eq 0 ]; then
-    echo "**Видео:** 0 новых записей сегодня"
+    echo "**Видео:** 0 новых записей сегодня (проверено: ${dirs[*]})"
   else
-    echo "**Видео:** $count новых записей сегодня (директории: Zoom / Телемост / Видеозаписи Телемост)"
+    echo "**Видео:** $count новых записей сегодня (проверено: ${dirs[*]})"
   fi
 }
 

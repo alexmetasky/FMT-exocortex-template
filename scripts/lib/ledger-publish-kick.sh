@@ -38,10 +38,22 @@ kick_ledger_publish() {
   # ledger-publish.timer itself) — not assumed (peer review, 2026-08-18: an
   # unconfirmed --user vs system-wide mismatch would silently no-op and log a
   # false PUBLISH_TRIGGER_FAIL).
-  if systemctl --user start --no-block ledger-publish.service 2>&1; then
+  # stderr is dropped on purpose: on a host without a user bus systemctl prints the
+  # transport error, and that line reads like a pipeline fault next to the honest
+  # reason below.
+  if systemctl --user start --no-block ledger-publish.service >/dev/null 2>&1; then
     echo "PUBLISH_TRIGGERED"
-  else
-    echo "PUBLISH_TRIGGER_FAIL reason=systemctl_start_failed"
+    return 0
   fi
+  # Two different things used to print the same failure line: a host where the
+  # unit is not installed (no user bus, container, host without the pipeline) and
+  # a host that has it but could not start it. Only the second is a defect worth
+  # reading; the first is a configuration fact. Neither is a pipeline error — the
+  # ledger write already succeeded.
+  if ! systemctl --user list-unit-files ledger-publish.service >/dev/null 2>&1; then
+    echo "PUBLISH_TRIGGER_FAIL reason=user_bus_or_unit_unavailable"
+    return 0
+  fi
+  echo "PUBLISH_TRIGGER_FAIL reason=systemctl_start_failed"
   return 0
 }
