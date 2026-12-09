@@ -1858,26 +1858,10 @@ do_backup_frozen() {
   esac
   local prev_rc=0
   last=$(bash "$publisher" status 2>/dev/null) || prev_rc=$?
-  # Publish: bounded SYNCHRONOUS attempt first, background as the fallback.
-  # `--background` detaches the publisher into its own session; where the Day Close
-  # process group is torn down together with its children (sandboxed agent shells,
-  # a killed session), that child dies mid-run and leaves a lock without a publish,
-  # and the queued marker then waits for the next Day Close — observed 04.12, the
-  # snapshot stayed unpublished for 25 hours behind two such locks. A synchronous
-  # publish normally takes seconds (copy + push); the timeout keeps a slow network
-  # from holding the closing protocol.
-  local pub_timeout="${IWE_PUBLISH_SYNC_TIMEOUT:-120}" pub_rc=0
-  if command -v timeout >/dev/null 2>&1; then
-    timeout "$pub_timeout" bash "$publisher" publish >/dev/null 2>&1 || pub_rc=$?
-  else
-    bash "$publisher" publish >/dev/null 2>&1 || pub_rc=$?
-  fi
-  if [ "$pub_rc" -eq 0 ]; then
-    log "  снимок памяти сохранён и опубликован"
-  elif bash "$publisher" publish --background >/dev/null 2>&1; then
+  if bash "$publisher" publish --background >/dev/null 2>&1; then
     log "  снимок памяти сохранён, публикация запущена в фоне (или поставлена в очередь)"
   else
-    warn "  снимок памяти сохранён, но публикацию запустить не удалось — повтор при следующем запуске"
+    warn "  снимок памяти сохранён, но фоновую публикацию запустить не удалось — повтор при следующем запуске"
     BACKUP_WARNING=true
   fi
   if [ "$prev_rc" -eq 3 ]; then
@@ -1912,11 +1896,7 @@ do_reindex() {
   log "Шаг 2/3: Knowledge-MCP reindex"
 
   if [ ! -x "$SELECTIVE_REINDEX" ]; then
-    # Local knowledge-mcp was replaced by the iwe-knowledge gateway (WP-187), so
-    # on such an installation the local reindex is not applicable and this is not
-    # a defect to report as one; the gateway reindex is a Day Close extension step
-    # (extensions/day-close.after.md).
-    log "  локальный knowledge-mcp не установлен ($SELECTIVE_REINDEX) — переиндексация идёт через шлюз Aisystant"
+    warn "  selective-reindex.sh не найден: $SELECTIVE_REINDEX — пропуск"
     return "$RC_STEP_SKIPPED"
   fi
 
@@ -2017,16 +1997,8 @@ PYEOF
 do_linear() {
   log "Шаг 3/3: Linear sync"
 
-  # An empty path is a deliberate "no Linear on this installation" (params.yaml
-  # linear_sync_path is empty), not a missing-but-expected script: the two cases
-  # used to print the same "не найден" warning and read as a broken pipeline.
-  if [ -z "$LINEAR_SYNC" ]; then
-    log "  Linear не подключён (params.yaml: linear_sync_path пуст) — шаг не применим"
-    return "$RC_STEP_SKIPPED"
-  fi
-
   if [ ! -x "$LINEAR_SYNC" ]; then
-    warn "  linear-sync.sh не найден по пути из params.yaml: $LINEAR_SYNC — пропуск"
+    warn "  linear-sync.sh не найден: $LINEAR_SYNC — пропуск"
     return "$RC_STEP_SKIPPED"
   fi
 
@@ -2094,8 +2066,11 @@ def add_session(session_id, data, description):
     if str(data.get("date", "")) != today:
         return
     wp = str(data.get("task_id") or data.get("wp") or "")
-    if not re.fullmatch(r"WP-[1-9][0-9]*", wp):
+    # «WP-044» and «WP-44» name one work product (0.43.1 tester, finding 1; same class as #1788).
+    number = re.fullmatch(r"WP-0*([1-9][0-9]*)", wp)
+    if not number:
         return
+    wp = f"WP-{number.group(1)}"
     start = str(data.get("start_time") or "")
     time = start[11:16] if len(start) >= 16 else "—"
     description = re.sub(r"\s+", " ", str(description or "")).replace("|", r"\|")

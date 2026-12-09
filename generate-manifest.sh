@@ -90,11 +90,15 @@ EXCLUDED_SCRIPTS=(
     "scripts/generate-helper-catalog.py"        # no references from delivered artifacts
     "scripts/iwe-trace.py"                      # no references from delivered artifacts
     "scripts/session-dispatcher-tsekh.py"       # no references from delivered artifacts
-    "scripts/iwe-catalog-list.py"               # referenced only by docs/maintaining-skills.md (itself dev-only)
+    "scripts/iwe-catalog-list.py"               # referenced only by docs/developer/maintaining-skills.md (itself dev-only)
     "scripts/guide-kit-sync.sh"                 # author-only: brings the iwesys/guide-kit release into the template tree (WP-483 Phase 4)
 )
 
 EXCLUDED_EXACT=(
+    # The shipped pre-commit calls this gate only for the author origin.
+    # Its sender fixtures depend on scripts/tests, which forks do not receive.
+    ".githooks/urgent-action-check" # WP-625: author-only sender check
+    ".githooks/test-urgent-action-check.py"
     "promotion-status.yaml"
     "translation/glossary-snapshot-allowlist.yaml"  # CI-only: terms snapshot allowlist (WP-5 Phase 67)
     "translation/glossary-snapshot.csv"         # CI-only: graph terms snapshot (WP-5 Phase 67)
@@ -145,6 +149,7 @@ GITHUB_EXPLICIT_INCLUDE=(
     ".github/workflows/validate-template.yml"
 )
 GITHUB_CI_ONLY_EXCLUDE=(
+    ".github/workflows/urgent-sender-action.yml" # WP-625: author-only sender check
     ".github/workflows/nightly-template-audit.yml"
     # WP-529 Ф248: author-source gate is CI of this repository only; the list of paths is
     # rewritten by the author-side template-sync.sh and means nothing in a user installation
@@ -153,11 +158,16 @@ GITHUB_CI_ONLY_EXCLUDE=(
     ".github/scripts/author-source-gate.sh"
     ".github/scripts/test-author-source-gate.sh"
     ".github/author-sourced-paths.txt"
+    # 0.43.1: the release page text builder and its test serve .github/workflows/release.yml,
+    # which installs never run (not delivered).
+    ".github/scripts/release-body.sh"
+    ".github/scripts/test-release-body.sh"
 )
 SETUP_EXPLICIT_INCLUDE=(
     "setup/build-runtime.sh"
     "setup/install-iwe-paths.sh"
     "setup/install-dsh-skills.sh"                # update.sh re-asserts the DSH skills entry on every upgrade — without delivery the call has no target
+    "setup/install-kimi-guards.py"              # run by the person (docs/KIMI-SETUP.md); the guards reach Kimi only through it
     "setup/validate-template.sh"
     "setup/lib/apply-op.sh"                     # WP-529 Phase 245: Step 5 of update.sh writes through this executor; without delivery the update will stop
     "setup/optional/setup-cloud-scheduler.sh"   # install-time, but requires one-time delivery — issue #325
@@ -203,12 +213,18 @@ PLATFORM_HOOKS_EXPLICIT_INCLUDE=(
     "seed/strategy/scripts/day-open-priorities-patch.py"
     "seed/strategy/scripts/day-open-sync-banner-patch.py"  # stale-input banner step 4.58 (#1245)
     "seed/strategy/scripts/day-open-version-check-patch.py"
+    "seed/strategy/scripts/day-open-week-sync-patch.py"  # day plan from the week plan, step 4.45 (#1641)
     "seed/strategy/scripts/ledger-append.sh"
     "seed/strategy/scripts/llm-proxy-launcher.sh"
     "seed/strategy/scripts/lib/common.sh"
     "seed/strategy/scripts/lib/day-open-hooks.sh"
     # Both installed DayPlan readers import this parser from their seed copy.
     "seed/strategy/scripts/lib/dayplan_sections.py"
+    "seed/strategy/scripts/lib/compact_dashboard.py"
+    "seed/strategy/scripts/lib/day_open_attention.py"
+    "seed/strategy/scripts/lib/plan_hours.py"
+    "seed/strategy/scripts/lib/plan_table.py"
+    "seed/strategy/scripts/lib/week_pool.py"
     "seed/strategy/scripts/lib/find-python3.sh"
     "seed/strategy/scripts/lib/ledger-path.sh"
     "seed/strategy/scripts/lib/ledger-publish-kick.sh"
@@ -371,8 +387,8 @@ while IFS= read -r rel; do
     # (validate-template.sh referenced by .githooks/pre-commit and update.sh
     # after delivery; setup-cloud-scheduler.sh — see SETUP_EXPLICIT_INCLUDE above).
     # Register in EXCLUDED_PATHS same as .github/ above (#423) — Evgenii's
-    # Red Team review 2026-08-19 found setup/test-delivery-route-label.sh
-    # (and every other setup/test-*.sh) as a silent manifest-coverage gap:
+    # Red Team review 2026-08-19 found scripts/tests/test-delivery-route-label.sh
+    # (then in setup/, like every other test before WP-5 F81.5) as a silent manifest-coverage gap:
     # this branch's bare `continue` never recorded WHY the file was skipped,
     # so check-manifest-coverage.py had no way to distinguish it from a
     # forgotten delivery.
