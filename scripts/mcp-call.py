@@ -31,7 +31,9 @@ from pathlib import Path
 
 SCRIPT_DIR = Path(__file__).resolve().parent
 REGISTRY_PATH = SCRIPT_DIR / "mcp-bridge-servers.json"
-CRED_PATH = Path("/root/.codex/.credentials.json")
+# Author's home must not be baked into a delivered script: resolve it at run time
+# (issue: validator check 1 / bug-2026-12-09-fmt-validator-tests-exclusion-regressed).
+CRED_PATH = Path.home() / ".codex" / ".credentials.json"
 USER_AGENT = (
     "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 "
     "(KHTML, like Gecko) Codex/1.0 Chrome/120.0 Safari/537.36"
