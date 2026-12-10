@@ -64,6 +64,7 @@ ADDITIONAL_ISSUE_TESTS=(
     "scripts/tests/wp-inbox-close-gate-smoke.sh"
     "scripts/tests/test_wp592_caller_identity.sh"
     "scripts/tests/test_wp529_i40_dayopen_7a3_guard.sh"
+    "scripts/tests/test_digest_roles_delivery.sh"
     "scripts/tests/session-guard-second-open-warning-smoke.sh"
 )
 

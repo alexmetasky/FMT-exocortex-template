@@ -2317,7 +2317,7 @@
     },
     {
       "path": "roles/synchronizer/scripts/notify.sh",
-      "sha256": "8961957024fa5f17949319b0f70bbd38bbf97fddc998e7f9ba1451b35b2076b5"
+      "sha256": "0fa1c7640159fc3dd2a1a8e01ce15fca021c5e3558b61a152cb6f4e45099dd9e"
     },
     {
       "path": "roles/synchronizer/scripts/scheduler.sh",
@@ -2490,6 +2490,10 @@
     {
       "path": "scripts/check-delivery-route-label.sh",
       "sha256": "45d0a84a76580fbbf41ef5c5d8bff04a2cd67fa5de2af6ad7de79dc76df1ba23"
+    },
+    {
+      "path": "scripts/check-digest-roles.sh",
+      "sha256": "6c68b8364dc85222b462853b3c6b7a74b7a59b3c854c5e80d8efdc5f61f731d8"
     },
     {
       "path": "scripts/check-dirty-repos.sh",
@@ -3253,7 +3257,7 @@
     },
     {
       "path": "scripts/tests/run-issue-tests.sh",
-      "sha256": "90799ac58eca69f10c324ceb39ce1edfa9d46566df924c013f4deb606cf3e2ea"
+      "sha256": "da5b1c25195b211fefd95f8ca85a641123d5e9c21d2d8d0b9ed6868f6bae7037"
     },
     {
       "path": "scripts/tests/test_capture_bus_contract.sh",
@@ -3314,6 +3318,10 @@
     {
       "path": "scripts/tests/test_day_close_lock_timezone.sh",
       "sha256": "0fbbd9493331b7bd4fd9adac592dfd6eed1d3bcd17c13800ec094400e6d4c645"
+    },
+    {
+      "path": "scripts/tests/test_digest_roles_delivery.sh",
+      "sha256": "f0f22af0636750abfd6966e253bc0bb0f660411b82411e71b51d1e2d7305fc28"
     },
     {
       "path": "scripts/tests/test_fresh_seed_reproduction.sh",
