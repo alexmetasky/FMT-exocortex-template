@@ -1,5 +1,5 @@
-# SNAPSHOT — synced manually via script-promote.sh from FMT-exocortex-template/scripts/. Do not edit here directly.
 """The one reader of the WeekPlan pool table (the week's list of WPs with hours).
+# SNAPSHOT — synced manually via script-promote.sh from FMT-exocortex-template/scripts/. Do not edit here directly.
 
 WHY (template release 0.43, ported from the author's lib/week_pool.py): the
 morning day plan took hours and marks from wherever the model looked -- WP
@@ -7,10 +7,12 @@ cards, guesses -- instead of the week plan the user approved. The pool table
 in the «План на неделю» section is the canon; day-open-week-sync-patch.py
 rebuilds the day table from it with no LLM call.
 
-Supported shape (the main template, `.claude/skills/day-open/templates.md`):
-a «План на неделю» section -- `<summary><b>План на неделю …</b></summary>` or
-a markdown heading `## План на неделю …` -- holding a table whose header has
-the cells «#» and «h». «РП», «🚦», «Статус» and «Источник» are optional; the
+Supported shape: a «План на неделю» section -- `<summary><b>План на неделю …</b></summary>` or
+a markdown heading `## План на неделю …` -- holding a table whose header has the cells «#» and
+the estimate column. The estimate column is named «h» in the day-open template
+(`.claude/skills/day-open/templates.md`) and «Бюджет» in the strategist prompt
+(`roles/strategist/prompts/session-prep.md`); both names are accepted, first match wins
+(HOURS_HEADER_NAMES). «РП», «🚦», «Статус» and «Источник» are optional; the
 direction token is the text before the first ` · ` of «Источник» and counts
 only when it is one of DIRECTION_TOKENS (the template's `R{N} / S-НЭП-X /
 carry` sources carry no direction, so the day table keeps its own ТВС marks).
@@ -35,6 +37,10 @@ POOL_HEADING_RE = re.compile(r"<summary><b>План на неделю|^#{1,4}\s+
 SECTION_END_RE = re.compile(r"</details>|^#{1,2}\s", re.M)
 WP_CELL_RE = re.compile(r"^\s*(?:WP-|РП-)?(\d+)\s*$", re.I)
 BOLD_TITLE_RE = re.compile(r"\*\*(.+?)\*\*")
+# Names of the estimate column, in order of preference. The day-open template
+# writes «h»; the strategist prompt writes «Бюджет». A table with neither is not
+# a pool table (the caller reports «no pool table»), so the list stays explicit.
+HOURS_HEADER_NAMES = ("h", "H", "Бюджет", "бюджет", "Бюджет, ч", "h, ч")
 
 
 @dataclass
@@ -95,6 +101,7 @@ def extract_pool_rows(weekplan_text: str) -> list[PoolRow]:
     """Rows of the pool table inside the «План на неделю» section. Columns are
     found by header name, not position, so an added column does not shift them."""
     header = None
+    hours_idx = None
     rows = []
     for line in _pool_block(weekplan_text).splitlines():
         if not line.startswith("|"):
@@ -103,13 +110,15 @@ def extract_pool_rows(weekplan_text: str) -> list[PoolRow]:
             continue
         cells = _cells(line)
         if header is None:
-            if "#" in cells and "h" in cells:
+            hours_name = next((n for n in HOURS_HEADER_NAMES if n in cells), None)
+            if "#" in cells and hours_name is not None:
                 header = {name: i for i, name in enumerate(cells)}
+                hours_idx = header[hours_name]
             continue
         if all(re.fullmatch(r":?-+:?", c) for c in cells if c):
             continue
         # A short row keeps its WP visible: missing cells read as empty.
-        cells += [""] * (len(header) - len(cells))
+        cells += [""] * (max(header.values()) + 1 - len(cells))
         num = WP_CELL_RE.match(cells[header["#"]])
         if not num:
             continue
@@ -118,7 +127,7 @@ def extract_pool_rows(weekplan_text: str) -> list[PoolRow]:
         rows.append(PoolRow(
             wp=f"WP-{int(num.group(1))}",
             title=title.group(1) if title else title_cell,
-            hours=parse_hours_cell(cells[header["h"]]),
+            hours=parse_hours_cell(cells[hours_idx]),
             source=cells[header["Источник"]] if "Источник" in header else "",
             status=cells[header["Статус"]] if "Статус" in header else "",
             light=cells[header["🚦"]] if "🚦" in header else "",
