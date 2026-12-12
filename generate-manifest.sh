@@ -91,6 +91,7 @@ EXCLUDED_SCRIPTS=(
     "scripts/iwe-trace.py"                      # no references from delivered artifacts
     "scripts/session-dispatcher-tsekh.py"       # no references from delivered artifacts
     "scripts/iwe-catalog-list.py"               # referenced only by docs/developer/maintaining-skills.md (itself dev-only)
+    "scripts/copy-to-aisystant.py"              # CI-only: aisystant-sync.yml; its targets file lives in .github/ (WP-5 F81.6)
     "scripts/guide-kit-sync.sh"                 # author-only: brings the iwesys/guide-kit release into the template tree (WP-483 Phase 4)
 )
 
@@ -99,7 +100,8 @@ EXCLUDED_EXACT=(
     # Its sender fixtures depend on scripts/tests, which forks do not receive.
     ".githooks/urgent-action-check" # WP-625: author-only sender check
     ".githooks/test-urgent-action-check.py"
-    "promotion-status.yaml"
+    "translation-manifest.yaml"                 # CI-only: translation pipeline config; its readers (translate.py, glossary_*.py, delivery_checks.py) are not delivered (WP-5 F81.6)
+    ".gitleaks.toml"                            # CI-only: gitleaks config for nightly-template-audit.yml; stays in root, gitleaks finds it there (WP-5 F81.6)
     "translation/glossary-snapshot-allowlist.yaml"  # CI-only: terms snapshot allowlist (WP-5 Phase 67)
     "translation/glossary-snapshot.csv"         # CI-only: graph terms snapshot (WP-5 Phase 67)
     "translation/glossary-snapshot.meta.json"   # CI-only: terms snapshot passport (WP-5 Phase 67)
@@ -158,6 +160,8 @@ GITHUB_CI_ONLY_EXCLUDE=(
     ".github/scripts/author-source-gate.sh"
     ".github/scripts/test-author-source-gate.sh"
     ".github/author-sourced-paths.txt"
+    ".github/aisystant-sync-targets.yaml"       # CI-only: targets of aisystant-sync.yml (WP-5 F81.6, moved from the root)
+    ".github/promotion-status.yaml"             # author-only: promotion log written by scripts/promote-common.sh (WP-5 F81.6, moved from the root)
     # 0.43.1: the release page text builder and its test serve .github/workflows/release.yml,
     # which installs never run (not delivered).
     ".github/scripts/release-body.sh"
@@ -167,9 +171,11 @@ SETUP_EXPLICIT_INCLUDE=(
     "setup/build-runtime.sh"
     "setup/install-iwe-paths.sh"
     "setup/install-dsh-skills.sh"                # update.sh re-asserts the DSH skills entry on every upgrade — without delivery the call has no target
+    "setup/install-codex-memory.sh"             # run by the person (docs/AGENT-VENDOR-SETUP.md); Codex writes into the shared memory only after it
     "setup/install-kimi-guards.py"              # run by the person (docs/KIMI-SETUP.md); the guards reach Kimi only through it
     "setup/validate-template.sh"
     "setup/lib/apply-op.sh"                     # WP-529 Phase 245: Step 5 of update.sh writes through this executor; without delivery the update will stop
+    "setup/lib/codex-hooks-report.sh"           # WP-5 F81.6 D: update.sh loads it after Step 2 (downloaded copy, else installed); without either the update stops
     "setup/optional/setup-cloud-scheduler.sh"   # install-time, but requires one-time delivery — issue #325
     "setup/optional/setup-local-gateway.sh"     # referenced by delivered docs/AGENT-VENDOR-SETUP.md (WP-499 Phase 16), same class as #325
 )
@@ -189,6 +195,14 @@ PLATFORM_HOOKS_EXPLICIT_INCLUDE=(
     # issue #941: strategist.sh publishes through $governance/scripts/ds-publish.sh,
     # which the template never shipped; update.sh delivers it only when absent.
     "seed/strategy/scripts/ds-publish.sh"
+    # #1803/#1806 (WP-529 F289): scripts/wp-inbox.sh marks a request letter only after
+    # $governance/scripts/wp-inbox-decision.py confirms it (fail closed without the helper),
+    # so existing installations need the helper, not only new ones.
+    "seed/strategy/scripts/wp-inbox-decision.py"
+    # #1822: scripts/check-wp-card-schema.py falls back to this template copy when the
+    # governance repository has no docs/INBOX-CONVENTION.md. Delivered to the template folder
+    # only; the user's own docs/ copy is never written.
+    "seed/strategy/docs/INBOX-CONVENTION.md"
     # #533: existing installations need the subject-scoped Day Open reader.
     "seed/strategy/scripts/day-open-llm-fill.py"
     "seed/strategy/scripts/update-derived-snapshot.py"
@@ -225,6 +239,8 @@ PLATFORM_HOOKS_EXPLICIT_INCLUDE=(
     "seed/strategy/scripts/lib/plan_hours.py"
     "seed/strategy/scripts/lib/plan_table.py"
     "seed/strategy/scripts/lib/week_pool.py"
+    # #1831: week-label rule sourced by day-open-scaffold.sh and day-open-pipeline.sh.
+    "seed/strategy/scripts/lib/week-label.sh"
     "seed/strategy/scripts/lib/find-python3.sh"
     "seed/strategy/scripts/lib/ledger-path.sh"
     "seed/strategy/scripts/lib/ledger-publish-kick.sh"

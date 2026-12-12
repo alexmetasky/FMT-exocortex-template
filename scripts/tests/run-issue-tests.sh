@@ -27,9 +27,13 @@ fail=0
 ran=0
 ADDITIONAL_ISSUE_TESTS=(
     "scripts/tests/test-wp262-setup-mcp-signin.sh"
+    "scripts/tests/test_setup_validate_exit_code.sh"
+    "scripts/tests/test_check_wp_card_schema.sh"
     "scripts/tests/test_create_wp_artifactor_gate.sh"
+    "scripts/tests/test_create_wp_card_template.sh"
     "scripts/tests/test_create_wp_contract.sh"
     "scripts/tests/test_create_wp_hypothesis_relation.sh"
+    "scripts/tests/test_create_wp_isolated_copy.sh"
     "scripts/tests/test_create_wp_registry_coherence.sh"
     "scripts/tests/test_create_wp_repeat_and_cwd.sh"
     "scripts/tests/test_create_wp_verification_class.sh"
@@ -46,6 +50,8 @@ ADDITIONAL_ISSUE_TESTS=(
     "scripts/tests/test_changelog_append_blank_lines.sh"
     "scripts/tests/test_update_drop_dead_railway_mcp.sh"
     "scripts/tests/test_update_settings_merge_drift.sh"
+    "scripts/tests/test_update_lib_load.sh"
+    "scripts/tests/test_codex_report_lib.sh"
     "scripts/tests/test-update-rate-limit-hint.sh"
     ".claude/hooks/tests/test-session-open-gate.sh"
     ".claude/hooks/tests/test-issue-1657-secret-file-read-block-kimi-envelope.sh"
@@ -57,6 +63,9 @@ ADDITIONAL_ISSUE_TESTS=(
     "scripts/tests/test-wp529-f261-rollback-by-installed-version.sh"
     "scripts/tests/test-wp529-f261-release-branch-base.sh"
     "scripts/tests/test-wp529-f261-changelog-append-fields.sh"
+    "scripts/tests/test-wp529-f268-release-from-branch.sh"
+    "scripts/tests/test-wp529-f268-release-watchdog.sh"
+    "scripts/tests/test-wp529-f268-merge-back-changelog.sh"
     ".claude/hooks/tests/test-issue-1411-stop-gate-blocked-skill.sh"
     "scripts/tests/test_kimi_standalone_preflight.sh"
     "scripts/tests/peer-fanout-smoke.sh"
@@ -64,7 +73,6 @@ ADDITIONAL_ISSUE_TESTS=(
     "scripts/tests/wp-inbox-close-gate-smoke.sh"
     "scripts/tests/test_wp592_caller_identity.sh"
     "scripts/tests/test_wp529_i40_dayopen_7a3_guard.sh"
-    "scripts/tests/test_digest_roles_delivery.sh"
     "scripts/tests/session-guard-second-open-warning-smoke.sh"
 )
 

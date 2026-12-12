@@ -74,13 +74,9 @@ _owner_pid_start_id() {  # <pid>
 # resolution: ambiguous (both ids) | explicit (IWE_AGENT, at most one id) |
 # inferred (no IWE_AGENT, one id) | none (no IWE_AGENT, no id).
 _caller_resolution() {
-  local _n=0
-  [ -n "${CLAUDE_CODE_SESSION_ID:-}" ] && _n=$((_n+1))
-  [ -n "${CODEX_THREAD_ID:-}" ] && _n=$((_n+1))
-  [ -n "${DSH_SESSION_ID:-}" ] && _n=$((_n+1))
-  if [ "$_n" -gt 1 ]; then echo ambiguous
+  if [ -n "${CLAUDE_CODE_SESSION_ID:-}" ] && [ -n "${CODEX_THREAD_ID:-}" ]; then echo ambiguous
   elif [ -n "${IWE_AGENT:-}" ]; then echo explicit
-  elif [ "$_n" -eq 1 ]; then echo inferred
+  elif [ -n "${CLAUDE_CODE_SESSION_ID:-}" ] || [ -n "${CODEX_THREAD_ID:-}" ]; then echo inferred
   else echo none
   fi
 }
@@ -88,16 +84,14 @@ _caller_resolution() {
 _caller_agent() {  # default agent name for this caller
   if [ -n "${IWE_AGENT:-}" ]; then echo "$IWE_AGENT"
   elif [ -n "${CODEX_THREAD_ID:-}" ] && [ -z "${CLAUDE_CODE_SESSION_ID:-}" ]; then echo codex
-  elif [ -n "${DSH_SESSION_ID:-}" ] && [ -z "${CLAUDE_CODE_SESSION_ID:-}" ] && [ -z "${CODEX_THREAD_ID:-}" ]; then echo deepseek
   else echo claude-code
   fi
 }
 
-_agent_family_of() {  # <agent> -> claude | codex | deepseek | other
+_agent_family_of() {  # <agent> -> claude | codex | other
   case "$1" in
     claude*) echo claude ;;
     codex*) echo codex ;;
-    deepseek*) echo deepseek ;;
     *) echo other ;;
   esac
 }
@@ -115,7 +109,6 @@ _caller_harness_id() {  # <agent>
   case "$family" in
     claude) native="${CLAUDE_CODE_SESSION_ID:-}" ;;
     codex) native="${CODEX_THREAD_ID:-}" ;;
-    deepseek) native="${DSH_SESSION_ID:-}" ;;
   esac
   [[ "$native" =~ ^[a-zA-Z0-9][a-zA-Z0-9._-]{0,255}$ ]] || return 0
   printf '%s\n' "$native"

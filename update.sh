@@ -930,7 +930,8 @@ backup_governance_script_before_overwrite() {
 # keeps seed byte-identical to scripts/<basename> (minus the SNAPSHOT marker line), so every
 # content the template ever shipped as current already has a commit on the seed path itself --
 # no separate history to resolve, no templated-placeholder path to a different file either
-# (none of the three governance scripts contain "{{", verified 2026-10-05).
+# (none of the three governance scripts contain "{{", verified 2026-10-05; wp-inbox-decision.py,
+# added 2026-12-09, has only Python f-string braces such as "^{{commit}}", no {{KEY}} placeholder).
 apply_governance_script_policy() {
     local relative_path="$1" governance_repo governance_dir fpath src dst
     local src_hash dst_hash verdict src_q dst_q
@@ -3346,6 +3347,8 @@ run_post_apply_backfills_or_die() {
     echo "Governance-скрипты (upgrade backfill)..."
     apply_governance_script_policy "scripts/update-derived-snapshot.py" || true
     apply_governance_script_policy "scripts/generate-executor-catalog.py" || true
+    # #1803 (WP-529 F289): wp-inbox.sh refuses to mark request letters without this helper.
+    apply_governance_script_policy "scripts/wp-inbox-decision.py" || true
     report_governance_script_policy_summary
 
     echo ""
@@ -3721,12 +3724,56 @@ merge_codex_hooks() {
     fi
 }
 
-# codex_hooks_merge_entries KIND REPORT — "N: a; b" for the KIND lines of the merge report
-# (codex-hooks-merge.py prints "<kind><TAB><entry>"), empty when there are none.
-codex_hooks_merge_entries() {
-    printf '%s\n' "$2" | awk -F '\t' -v kind="$1" '
-        $1 == kind { list = list (n++ ? "; " : "") substr($0, length(kind) + 2) }
-        END { if (n) printf "%d: %s", n, list }'
+# codex_hooks_merge_entries lives in setup/lib/codex-hooks-report.sh since WP-5 F81.6 part D;
+# load_codex_hooks_report_lib below loads it at the end of Step 2. Its callers must not run
+# before that: scripts/tests/test_update_lib_load.sh fails.
+
+# load_codex_hooks_report_lib — sources setup/lib/codex-hooks-report.sh and checks its version
+# before anything is written. The library is delivered by the manifest: in the transition run
+# (the first version without the inline function) it arrives with the update itself in
+# $TMPDIR_UPDATE/files, afterwards it lies in the installation; the downloaded copy is tried
+# first. An unfit copy (older, no version, no function) falls back to the other one: a rollback
+# downloads the previous release's library while the installed one still fits. Neither fits —
+# refuse, there is no inline fallback. A newer library is accepted: its functions are only ever
+# widened (see the library header).
+CODEX_HOOKS_REPORT_LIB_MIN_VERSION=1
+load_codex_hooks_report_lib() {
+    local candidate problems=""
+    for candidate in "$TMPDIR_UPDATE/files/setup/lib/codex-hooks-report.sh" "$SCRIPT_DIR/setup/lib/codex-hooks-report.sh"; do
+        [ -f "$candidate" ] || continue
+        # Neither an inherited variable nor an exported function may pass for the library's own.
+        unset CODEX_HOOKS_REPORT_LIB_VERSION
+        unset -f codex_hooks_merge_entries
+        # shellcheck source=setup/lib/codex-hooks-report.sh
+        if ! . "$candidate"; then
+            problems="${problems}ОШИБКА: библиотека $candidate не загрузилась."$'\n'
+            continue
+        fi
+        case "${CODEX_HOOKS_REPORT_LIB_VERSION:-}" in
+            ''|*[!0-9]*)
+                problems="${problems}ОШИБКА: библиотека $candidate не сообщает свою версию (CODEX_HOOKS_REPORT_LIB_VERSION)."$'\n'
+                continue
+                ;;
+        esac
+        if [ "$CODEX_HOOKS_REPORT_LIB_VERSION" -lt "$CODEX_HOOKS_REPORT_LIB_MIN_VERSION" ]; then
+            problems="${problems}ОШИБКА: библиотека $candidate версии $CODEX_HOOKS_REPORT_LIB_VERSION, этой программе обновления нужна не ниже $CODEX_HOOKS_REPORT_LIB_MIN_VERSION."$'\n'
+            continue
+        fi
+        if ! declare -F codex_hooks_merge_entries >/dev/null 2>&1; then
+            problems="${problems}ОШИБКА: библиотека $candidate не определяет codex_hooks_merge_entries."$'\n'
+            continue
+        fi
+        return 0
+    done
+    if [ -z "$problems" ]; then
+        echo "ОШИБКА: библиотека setup/lib/codex-hooks-report.sh не найдена ни среди скачанных файлов обновления, ни в установке." >&2
+        echo "  Обновление остановлено до применения файлов. Перезапустите update.sh: библиотека скачивается вместе с обновлением." >&2
+        echo "  Если перед этим прервался возврат к прежнему выпуску, в нём библиотеки нет: верните её из .backups/deprecated/<метка времени>/template/setup/lib/ в setup/lib/ и запустите снова." >&2
+    else
+        printf '%s' "$problems" >&2
+        echo "  Обновление остановлено до применения файлов." >&2
+    fi
+    return 1
 }
 
 report_replaced_hooks_summary() {
@@ -6047,6 +6094,10 @@ for _dq_i in "${!DOWNLOAD_QUEUE[@]}"; do
 done
 printf "\n"
 
+# WP-5 F81.6 part D: the library arrives in this Step 2 at the earliest; nothing before this
+# point calls its functions, and nothing is written before it except the self-update of update.sh.
+load_codex_hooks_report_lib || exit "$EXIT_RUNTIME"
+
 # === Step 2b: Deprecated files (obsolete L1 files to remove) ===
 DEPRECATED_FOUND=()
 DEPRECATED_REASONS=()
@@ -6140,6 +6191,12 @@ for path in sorted(set(installed) - set(target)):
     is_upstream_git_mirror && return 0
     py_available && [ -f "$installed" ] || return 0
     while IFS='|' read -r fpath state; do
+        # The running update.sh is the newer release's until replace_updater_after_rollback swaps
+        # it at the very end, and it sources setup/lib/* at start. Moving such a library away
+        # before that strands an interrupted rollback: the rerun cannot start, and the target
+        # release has nothing to download it from (0.43.2-rc.1 red team, finding 1). The older
+        # updater never reads the extra library, so leaving it behind is harmless.
+        case "$fpath" in setup/lib/*) continue ;; esac
         case "$state" in
             same) queue_deprecated "$fpath" "есть только в установленном выпуске, откат" ;;
             edited) kept+=("$fpath") ;;
