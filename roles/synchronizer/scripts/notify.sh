@@ -144,6 +144,25 @@ source "$TEMPLATE"
 MESSAGE=$(build_message "$SCENARIO")
 BUTTONS=$(build_buttons "$SCENARIO" 2>/dev/null || echo "[]")
 
+# WP-67 guard (11.12.2026 class): the digest must carry the day frame and the «Мир ИИ»
+# signals whenever the DayPlan has them. On 10.12 the template lost both printers when an
+# unrelated fix was restored as a whole-file copy; the message went out as a bare table
+# and nobody noticed. The check reads the very message about to be sent, so it sees what
+# the reader sees. A missing block is not a reason to hold the morning message back:
+# it is sent, with a visible line saying the frame did not arrive.
+ROLES_CHECK="$SCRIPT_DIR/../../../scripts/check-digest-roles.sh"
+if [ -n "$MESSAGE" ] && [ "$AGENT" = "strategist" ] && [ "$SCENARIO" = "day-plan" ] && [ -f "$ROLES_CHECK" ]; then
+    ROLES_RC=0
+    ROLES_ISSUE=$(printf '%s' "$MESSAGE" | bash "$ROLES_CHECK" 2>&1) || ROLES_RC=$?
+    if [ "$ROLES_RC" -eq 1 ]; then
+        printf '%s\n' "$ROLES_ISSUE" >&2
+        MESSAGE="$MESSAGE
+
+⚠️ Рамка дня и сигналы не дошли до письма: шаблон письма потерял блоки. Подробности — в журнале стратега и в проверке scripts/check-digest-roles.sh."
+    fi
+    # ROLES_RC=2: плана нет — проверять нечего, письмо и так пустое.
+fi
+
 if [ -n "$MESSAGE" ]; then
     # Without the flag send_telegram stays a plain command, so `set -e` behaves as it
     # always did (a curl failure ends the script with curl's code). With the flag the
