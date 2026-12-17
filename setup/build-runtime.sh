@@ -178,7 +178,7 @@ fi
 # Safe parse: only KEY=VALUE, no eval/source.
 # Bash 3.2-compatible: we use the env_get function instead of an associative array.
 # issue #319: values in .exocortex.env are conventionally quoted
-# (WORKSPACE_DIR="/home/iwe/IWE") — without stripping, the quotes landed literally in
+# (WORKSPACE_DIR="$HOME/IWE") — without stripping, the quotes landed literally in
 # every substituted substitution. We strip only PAIRED outer quotes
 # (the same character at the start and at the end), we do not touch the inner ones.
 env_get() {

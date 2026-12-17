@@ -10,7 +10,7 @@
     "url": "https://tilda.ru/api/mcp/",
     "protocol": "2026-07-28",
     "auth": "file",
-    "token_file": "/root/IWE/.secrets/tilda-mcp3.token",
+    "token_file": "/home/iwe/IWE/.secrets/tilda-mcp3.token",
     "extra_headers": { "MCP-Protocol-Version": "2026-07-28" },
     "method_header": true,
     "meta": true
@@ -18,12 +18,12 @@
   "gdrive": {
     "kind": "stdio",
     "cmd": ["/usr/local/bin/google-drive-mcp", "start", "--transport", "stdio"],
-    "env": { "GOOGLE_DRIVE_OAUTH_CREDENTIALS": "/root/IWE/.secrets/gcp-oauth.keys.json" }
+    "env": { "GOOGLE_DRIVE_OAUTH_CREDENTIALS": "/home/iwe/IWE/.secrets/gcp-oauth.keys.json" }
   },
   "google-calendar": {
     "kind": "stdio",
     "cmd": ["/usr/local/bin/google-calendar-mcp", "start"],
-    "env": { "GOOGLE_OAUTH_CREDENTIALS": "/root/IWE/.secrets/gcp-oauth.keys.json" }
+    "env": { "GOOGLE_OAUTH_CREDENTIALS": "/home/iwe/IWE/.secrets/gcp-oauth.keys.json" }
   },
   "deepseek_search": {
     "kind": "stdio",
@@ -31,7 +31,7 @@
   },
   "iwe-local-gateway": {
     "kind": "stdio",
-    "cmd": ["node", "/root/IWE/DS-MCP/local-gateway/dist/server.js"],
+    "cmd": ["node", "/home/iwe/IWE/DS-MCP/local-gateway/dist/server.js"],
     "env": { "IWE_AGENT_ID": "codex" }
   }
 }
