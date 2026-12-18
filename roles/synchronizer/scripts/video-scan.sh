@@ -16,9 +16,9 @@
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
-CONFIG_DIR="$(cd "$SCRIPT_DIR/../../.." && pwd)/memory"
 # WP-273 0.29.4 R6.1 fix (issue #271): runtime resolution instead of build-time {{WORKSPACE_DIR}} — as in strategist.sh.
 WORKSPACE="${IWE_WORKSPACE:-$HOME/IWE}"
+CONFIG_DIR="$WORKSPACE/memory"
 LOG_DIR="$HOME/logs/synchronizer"
 DATE=$(date +%Y-%m-%d)
 LOG_FILE="$LOG_DIR/video-scan-$DATE.log"
